@@ -68,15 +68,18 @@ jobs:
             (adb shell ping -c 2 -W 3 8.8.8.8; adb shell ping -c 2 -W 3 teamtrack.alwaysdata.net; adb shell settings get global airplane_mode_on) > netstate.txt 2>&1 || true
             cat netstate.txt
             adb logcat -c
-            adb shell monkey -p com.awadkhalil.awad_erp -c android.intent.category.LAUNCHER 1
+            adb shell am start -W -n com.awadkhalil.awad_erp/com.awadkhalil.awad_erp.MainActivity > am-start.txt 2>&1 || true
+            cat am-start.txt
             sleep 30
             adb shell pidof com.awadkhalil.awad_erp > pid2.txt && echo "OFFLINE_PROCESS_ALIVE $(cat pid2.txt)" || echo OFFLINE_PROCESS_DEAD
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > resumed.txt || true
             adb exec-out screencap -p > android-offline-airplane.png
-            adb logcat -d -s flutter:V chromium:E AndroidRuntime:E > logcat.txt || true
+            adb logcat -d > logcat-full.txt || true
+            grep -E "awad_erp|AndroidRuntime|FATAL|flutter|chromium" logcat-full.txt | tail -80 > logcat.txt || true
             adb shell dumpsys package com.awadkhalil.awad_erp | grep -E "versionName|firstInstallTime" > pkg.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: android-evidence, path: "android-launch.png\nandroid-offline-airplane.png\nnetstate.txt\nlogcat.txt\npkg.txt\npid.txt\npid2.txt" }
+        with: { name: android-evidence, path: "android-launch.png\nandroid-offline-airplane.png\nnetstate.txt\nlogcat.txt\npkg.txt\npid.txt\npid2.txt\nam-start.txt\nresumed.txt" }
   windows:
     runs-on: windows-latest
     steps:
