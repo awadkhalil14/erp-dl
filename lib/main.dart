@@ -126,7 +126,7 @@ class _WinHomeState extends State<WinHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_ready) return;
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
-      _c.executeJavaScript(kLogoutHook);
+      _c.executeScript(kLogoutHook);
     }
   }
 
