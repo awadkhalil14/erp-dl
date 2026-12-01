@@ -5,6 +5,10 @@ import 'package:webview_windows/webview_windows.dart' as win;
 
 const String kErpUrl = 'https://teamtrack.alwaysdata.net/erp/';
 
+// Called by the native shell when the app goes to the background / loses focus.
+// The web app then ends the session (server-side too) and shows the login page.
+const String kLogoutHook = "window.__erpLogoutOnHide && window.__erpLogoutOnHide('shell');";
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ErpApp());
@@ -16,7 +20,7 @@ class ErpApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'ERP',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF0D6E6E), useMaterial3: true),
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF1F5F8B), useMaterial3: true),
         home: defaultTargetPlatform == TargetPlatform.windows ? const WinHome() : const AndroidHome(),
       );
 }
@@ -27,7 +31,7 @@ class AndroidHome extends StatefulWidget {
   State<AndroidHome> createState() => _AndroidHomeState();
 }
 
-class _AndroidHomeState extends State<AndroidHome> {
+class _AndroidHomeState extends State<AndroidHome> with WidgetsBindingObserver {
   late final WebViewController _c;
   bool _failed = false;
   bool _loading = true;
@@ -35,6 +39,7 @@ class _AndroidHomeState extends State<AndroidHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
@@ -45,6 +50,20 @@ class _AndroidHomeState extends State<AndroidHome> {
         },
       ))
       ..loadRequest(Uri.parse(kErpUrl));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Leaving the app ends the session, even if the WebView keeps the page alive.
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
+      _c.runJavaScript(kLogoutHook);
+    }
   }
 
   @override
@@ -85,7 +104,7 @@ class WinHome extends StatefulWidget {
   State<WinHome> createState() => _WinHomeState();
 }
 
-class _WinHomeState extends State<WinHome> {
+class _WinHomeState extends State<WinHome> with WidgetsBindingObserver {
   final _c = win.WebviewController();
   bool _ready = false;
   String? _err;
@@ -93,7 +112,22 @@ class _WinHomeState extends State<WinHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_ready) return;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.inactive) {
+      _c.executeJavaScript(kLogoutHook);
+    }
   }
 
   Future<void> _init() async {
