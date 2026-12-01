@@ -61,7 +61,10 @@ jobs:
         with: { channel: stable }
       - run: flutter create --platforms=windows --org com.awadkhalil --project-name awad_erp .
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build
+        env:
+          CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+        run: flutter build windows --release
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath ERP-Windows.zip
