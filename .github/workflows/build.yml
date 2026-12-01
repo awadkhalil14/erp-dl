@@ -12,12 +12,20 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
         with: { channel: stable }
+      - name: Bundle the web app inside the shell (offline start)
+        run: |
+          mkdir -p assets/web
+          B=https://teamtrack.alwaysdata.net/erp
+          curl -fsSL "$B/" -o assets/web/index.html
+          for f in styles.css offline.js mobile.js app.js views.js shop.js buy.js extra.js sw.js manifest.webmanifest favicon.svg icon-192.png icon-512.png; do curl -fsSL "$B/$f" -o "assets/web/$f"; done
+          ls -la assets/web; grep -o 'ERP_BUILD="[0-9]*"' assets/web/index.html
       - name: Create platform folder
         run: flutter create --platforms=android --org com.awadkhalil --project-name awad_erp .
       - name: Allow internet and set app name
         run: |
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' $M
+          sed -i 's|<application|<application android:usesCleartextTraffic="true"|' $M
           sed -i 's|android:label="[^"]*"|android:label="ERP عوض خليل"|' $M
           grep -n "INTERNET\|label" $M
       - run: flutter pub get
@@ -52,17 +60,37 @@ jobs:
             sleep 40
             adb shell pidof com.awadkhalil.awad_erp > pid.txt && echo "PROCESS_ALIVE $(cat pid.txt)" || echo PROCESS_DEAD
             adb exec-out screencap -p > android-launch.png
+            adb shell am force-stop com.awadkhalil.awad_erp
+            adb shell cmd connectivity airplane-mode enable || true
+            adb shell svc wifi disable || true
+            adb shell svc data disable || true
+            sleep 8
+            (adb shell ping -c 2 -W 3 8.8.8.8; adb shell ping -c 2 -W 3 teamtrack.alwaysdata.net; adb shell settings get global airplane_mode_on) > netstate.txt 2>&1 || true
+            cat netstate.txt
+            adb logcat -c
+            adb shell monkey -p com.awadkhalil.awad_erp -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb shell pidof com.awadkhalil.awad_erp > pid2.txt && echo "OFFLINE_PROCESS_ALIVE $(cat pid2.txt)" || echo OFFLINE_PROCESS_DEAD
+            adb exec-out screencap -p > android-offline-airplane.png
             adb logcat -d -s flutter:V chromium:E AndroidRuntime:E > logcat.txt || true
             adb shell dumpsys package com.awadkhalil.awad_erp | grep -E "versionName|firstInstallTime" > pkg.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: android-evidence, path: "android-launch.png\nlogcat.txt\npkg.txt\npid.txt" }
+        with: { name: android-evidence, path: "android-launch.png\nandroid-offline-airplane.png\nnetstate.txt\nlogcat.txt\npkg.txt\npid.txt\npid2.txt" }
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { channel: stable }
+      - name: Bundle the web app inside the shell (offline start)
+        shell: bash
+        run: |
+          mkdir -p assets/web
+          B=https://teamtrack.alwaysdata.net/erp
+          curl -fsSL "$B/" -o assets/web/index.html
+          for f in styles.css offline.js mobile.js app.js views.js shop.js buy.js extra.js sw.js manifest.webmanifest favicon.svg icon-192.png icon-512.png; do curl -fsSL "$B/$f" -o "assets/web/$f"; done
+          ls assets/web
       - run: flutter create --platforms=windows --org com.awadkhalil --project-name awad_erp .
       - run: flutter pub get
       - name: Build
