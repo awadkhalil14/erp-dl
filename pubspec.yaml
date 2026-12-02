@@ -1,7 +1,7 @@
 name: awad_erp
 description: Awad Khalil Detergents ERP - native shell (Android and Windows).
 publish_to: "none"
-version: 1.1.0+2
+version: 1.2.0+3
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -10,6 +10,7 @@ dependencies:
   webview_flutter: ^4.10.0
   webview_windows: ^0.4.0
   path_provider: ^2.1.0
+  printing: ^5.15.1
 flutter:
   uses-material-design: true
   assets:

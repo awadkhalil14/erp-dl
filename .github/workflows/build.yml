@@ -1,4 +1,6 @@
 name: build
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -37,6 +39,12 @@ jobs:
       - run: cp build/app/outputs/flutter-apk/app-release.apk ERP-Android.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: ERP-Android.apk }
+      - name: Publish APK to a GitHub release (public download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-r${{ github.run_number }}
+          name: Android APK build ${{ github.run_number }}
+          files: ERP-Android.apk
   android-emulator:
     needs: android
     runs-on: ubuntu-latest

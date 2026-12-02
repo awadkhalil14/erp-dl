@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_windows/webview_windows.dart' as win;
+import 'package:printing/printing.dart';
 
 const String kRemote = 'https://teamtrack.alwaysdata.net';
 const int kPort = 38517;
@@ -154,6 +155,7 @@ class _AndroidHomeState extends State<AndroidHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel('ErpNative', onMessageReceived: (m) => _onNative(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) => setState(() { _loading = true; _failed = false; }),
         onPageFinished: (_) => setState(() => _loading = false),
@@ -168,6 +170,20 @@ class _AndroidHomeState extends State<AndroidHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  // The web app sends {type: 'print'|'pdf', name, data(base64 pdf)} through this channel.
+  Future<void> _onNative(String message) async {
+    try {
+      final m = jsonDecode(message) as Map<String, dynamic>;
+      final bytes = base64Decode(m['data'] as String);
+      final name = ((m['name'] as String?) ?? '').isNotEmpty ? m['name'] as String : 'invoice.pdf';
+      if (m['type'] == 'print') {
+        await Printing.layoutPdf(onLayout: (_) async => bytes);
+      } else {
+        await Printing.sharePdf(bytes: bytes, filename: name);
+      }
+    } catch (_) {}
   }
 
   @override
